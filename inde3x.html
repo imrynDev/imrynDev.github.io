@@ -1,0 +1,1027 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz Ultimate PKK: Admin & User Roles</title>
+    <!-- Tailwind CSS CDN for modern, responsive styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&family=Inter:wght@400;600;700&display=swap');
+        
+        /* Base Styles for Quiz Ultimate */
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1f2937, #0f172a); /* Dark gradient background */
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        #app-container {
+            width: 100%;
+            max-width: 700px;
+            background-color: #111827; /* Very dark primary card */
+            border-radius: 2rem;
+            border: 4px solid #4f46e5; /* Border for ultimate feel */
+            box-shadow: 0 0 50px rgba(79, 70, 229, 0.5); /* Glowing effect */
+            padding: 2rem;
+            color: #f3f4f6;
+            transition: all 0.5s ease;
+        }
+        
+        /* Title Style */
+        .ultimate-title {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 900;
+            background: -webkit-linear-gradient(45deg, #f97316, #fcd34d); /* Gold/Orange Gradient */
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 6px rgba(0, 0, 0, 0.4);
+        }
+        .copyright-text {
+            font-family: 'Montserrat', sans-serif;
+            font-weight: 400;
+            font-size: 0.8rem;
+            color: #6366f1; /* Indigo color for branding */
+            margin-top: 5px;
+        }
+        
+        /* Interactive Button Styles (used for both Login and Quiz) */
+        .game-btn {
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275); /* Spring effect */
+            box-shadow: 0 4px #1f2937;
+            transform: translateY(0);
+            background-color: #4f46e5; /* Indigo */
+            color: white;
+            border-bottom: 4px solid #3730a3;
+        }
+        .game-btn:hover:not(:disabled) {
+            background-color: #6366f1;
+            transform: translateY(-2px);
+            box-shadow: 0 6px #3730a3;
+        }
+        .game-btn:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 2px #3730a3;
+        }
+
+        /* Quiz Specific Styles */
+        .option-btn {
+            border-radius: 0.75rem;
+            font-weight: 600;
+            transition: all 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            box-shadow: 0 4px #1f2937;
+            transform: translateY(0);
+            background-color: #27303d; /* Option base */
+            color: #d1d5db;
+            border-bottom: 4px solid #1f2937;
+            text-align: left;
+        }
+        .option-btn:hover:not(.disabled):not(.correct):not(.incorrect) {
+            background-color: #3f4a5a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px #1f2937;
+        }
+        .option-btn.correct {
+            background-color: #10b981;
+            color: white;
+            border-bottom: 4px solid #047857;
+            pointer-events: none;
+            box-shadow: 0 4px #047857;
+            animation: correct-pulse 0.5s ease-out;
+        }
+        .option-btn.incorrect {
+            background-color: #ef4444;
+            color: white;
+            border-bottom: 4px solid #b91c1c;
+            pointer-events: none;
+            box-shadow: 0 4px #b91c1c;
+            animation: incorrect-shake 0.3s;
+        }
+        
+        /* Keyframes from original Quiz */
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes correct-pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        @keyframes incorrect-shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-5px); }
+            40%, 80% { transform: translateX(5px); }
+        }
+        
+        /* Confetti Effect */
+        #confetti-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            overflow: hidden;
+            z-index: 100;
+        }
+        .confetti-piece {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            opacity: 0;
+            background-color: #fcd34d; 
+            animation: fall 3s infinite;
+        }
+        @keyframes fall {
+            0% { opacity: 1; transform: translateY(-10vh) rotate(0deg); }
+            100% { opacity: 0; transform: translateY(100vh) rotate(720deg); }
+        }
+        
+        /* Admin Key Specific */
+        .admin-answer-item {
+            border-left: 4px solid #10b981;
+        }
+    </style>
+    
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, query, orderBy, limit, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { setLogLevel } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        
+        setLogLevel('error');
+
+        window.firebaseApp = null;
+        window.db = null;
+        window.auth = null;
+        window.currentUserId = null;
+        window.isAuthReady = false;
+
+        const authStatusEl = document.getElementById('auth-status');
+        const usernameInput = document.getElementById('username');
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : null;
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        /**
+         * Mengimplementasikan exponential backoff untuk mencoba kembali API call.
+         */
+        async function withBackoff(fn, retries = 5) {
+            let delay = 1000;
+            for (let i = 0; i < retries; i++) {
+                try {
+                    return await fn();
+                } catch (error) {
+                    if (i === retries - 1) throw error;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    delay *= 2; 
+                }
+            }
+        }
+
+        async function initializeFirebase() {
+            if (!firebaseConfig) {
+                authStatusEl.textContent = 'Status DB: Konfigurasi Firebase tidak ditemukan.';
+                return;
+            }
+
+            try {
+                window.firebaseApp = initializeApp(firebaseConfig);
+                window.db = getFirestore(window.firebaseApp);
+                window.auth = getAuth(window.firebaseApp);
+
+                authStatusEl.textContent = 'Status DB: Menghubungkan...';
+
+                onAuthStateChanged(window.auth, (user) => {
+                    if (user) {
+                        window.currentUserId = user.uid;
+                        window.isAuthReady = true;
+                        authStatusEl.textContent = `ID Sesi DB: ${user.uid.substring(0, 8)}...`;
+                    } else {
+                        window.currentUserId = null;
+                        window.isAuthReady = true;
+                        authStatusEl.textContent = 'ID Sesi DB: Anonim';
+                    }
+                });
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(window.auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(window.auth);
+                }
+
+            } catch (error) {
+                console.error("Error during Firebase initialization or sign-in:", error);
+                authStatusEl.textContent = `Status DB: Gagal (${error.code})`;
+            }
+        }
+        
+        window.saveScoreToFirestore = async (playerName, finalScore) => {
+            if (!window.isAuthReady || !window.db || !window.currentUserId) {
+                console.error("Firestore not ready or user not authenticated.");
+                return false;
+            }
+
+            const leaderboardCollectionPath = `/artifacts/${appId}/public/data/leaderboard`;
+            const leaderboardRef = collection(window.db, leaderboardCollectionPath);
+            
+            try {
+                const addDocOperation = () => addDoc(leaderboardRef, {
+                    name: playerName,
+                    score: finalScore,
+                    userId: window.currentUserId,
+                    timestamp: new Date()
+                });
+                await withBackoff(addDocOperation);
+                return true;
+            } catch (e) {
+                console.error("Error adding document after retries: ", e);
+                return false;
+            }
+        };
+
+        window.fetchLeaderboardData = async () => {
+            if (!window.isAuthReady || !window.db) {
+                return [];
+            }
+            
+            const leaderboardCollectionPath = `/artifacts/${appId}/public/data/leaderboard`;
+            const leaderboardRef = collection(window.db, leaderboardCollectionPath);
+            const q = query(leaderboardRef, orderBy("score", "desc"), limit(10));
+
+            try {
+                const getDocsOperation = () => getDocs(q);
+                const querySnapshot = await withBackoff(getDocsOperation);
+
+                const scores = [];
+                querySnapshot.forEach((doc) => {
+                    const data = doc.data();
+                    const date = data.timestamp ? data.timestamp.toDate() : new Date();
+                    scores.push({ id: doc.id, ...data, timestamp: date });
+                });
+                return scores;
+            } catch (e) {
+                console.error("Error fetching leaderboard after retries: ", e);
+                return [];
+            }
+        };
+
+        initializeFirebase();
+    </script>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+
+    <!-- Confetti Overlay for celebration effects -->
+    <div id="confetti-overlay"></div>
+
+    <!-- Kontainer Utama Aplikasi -->
+    <div id="app-container">
+        
+        <h1 class="ultimate-title text-4xl md:text-5xl font-extrabold text-center mb-2" id="header-title">Quiz Ultimate</h1>
+        <p class="copyright-text text-center mb-6">Quiz Ultimate PKK: The Rayyan Edition | Hak Cipta © 2024</p>
+
+        <!-- Area Login -->
+        <div id="login-area" class="p-4">
+            <form id="login-form" class="space-y-4">
+                <p class="text-center text-sm text-gray-400">
+                    Coba login dengan: <br>
+                    Admin (Username: **admin**, Password: **123**) atau <br>
+                    User Biasa (Username: **user**, Password: **456**)
+                </p>
+                <div>
+                    <label for="username" class="block text-sm font-medium text-gray-300">Nama Pengguna (Username)</label>
+                    <input type="text" id="username" name="username" required 
+                           class="mt-1 block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-gray-800 text-white placeholder-gray-500" value="">
+                </div>
+                <div>
+                    <label for="password" class="block text-sm font-medium text-gray-300">Kata Sandi (Password)</label>
+                    <input type="password" id="password" name="password" required
+                           class="mt-1 block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-gray-800 text-white placeholder-gray-500">
+                </div>
+                <button type="submit" class="game-btn w-full py-2 text-sm">
+                    Login & Akses
+                </button>
+            </form>
+            <p id="error-message" class="text-red-500 text-center mt-3 hidden"></p>
+            <p id="auth-status" class="text-xs text-center mt-4 text-gray-500">Status DB: Memuat...</p>
+        </div>
+        <!-- Area Login (Akhir) -->
+
+        <!-- Area Input Nama Panggilan (BARU) -->
+        <div id="name-input-screen" class="hidden p-6 text-center">
+            <h2 class="ultimate-title text-3xl font-extrabold mb-4">Pilih Nama Panggilan Anda</h2>
+            <p class="text-lg text-gray-300 mb-6">Nama ini akan muncul di Leaderboard.</p>
+            <form id="name-form" class="space-y-4">
+                <div>
+                    <label for="display-name" class="block text-sm font-medium text-gray-300">Nama Panggilan (Maks. 15 Karakter)</label>
+                    <input type="text" id="display-name" name="displayName" required maxlength="15"
+                           class="mt-1 block w-full px-3 py-2 border border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 bg-gray-800 text-white placeholder-gray-500 text-center text-xl font-bold" value="">
+                </div>
+                <button type="submit" class="game-btn w-full py-2 text-sm">
+                    Lanjutkan ke Menu Kuis
+                </button>
+            </form>
+        </div>
+        <!-- Area Input Nama Panggilan (Akhir) -->
+
+
+        <!-- Area Konten Dinamis (Menu, Quiz, Results, Admin Key) -->
+        <div id="content-area" class="space-y-6 hidden p-4">
+
+            <!-- Admin Menu Screen -->
+            <div id="admin-menu-screen" class="hidden text-center space-y-4">
+                <p class="text-lg font-semibold text-green-400">Selamat datang, <span id="current-user"></span>! (Peran: <span id="current-role" class="font-bold"></span>)</p>
+                <div class="flex flex-col space-y-4 pt-4">
+                    <button onclick="showScreen('start-screen')" class="game-btn py-3 text-lg bg-yellow-600 !border-b-yellow-900 hover:bg-yellow-500">
+                        Mulai Kuis Biasa (40 Soal)
+                    </button>
+                    <button onclick="showAdminKey()" class="game-btn py-3 text-lg bg-red-600 !border-b-red-900 hover:bg-red-500">
+                        Lihat KUNCI JAWABAN LENGKAP 🔥
+                    </button>
+                </div>
+            </div>
+
+            <!-- Quiz Start Screen (Mirip Admin Menu, tapi tanpa Kunci Jawaban) -->
+            <div id="start-screen" class="p-6 hidden text-center">
+                 <p class="text-lg font-semibold text-indigo-400 mb-4">Selamat datang, <span class="font-bold" id="quiz-user-name"></span>!</p>
+                 <p class="text-center text-lg mb-8 text-gray-300">Uji pengetahuan Bisnis & Produksi Anda dengan 40 soal tantangan! Gunakan Power-Up strategis untuk dominasi di Leaderboard!</p>
+                 <div class="space-y-4">
+                    <button onclick="startQuiz()" class="game-btn w-full py-4 text-xl transition duration-200">
+                        Mulai Pertempuran Kuis!
+                    </button>
+                    <button onclick="showLeaderboard()" class="game-btn w-full py-3 bg-gray-700 hover:bg-gray-600 !border-b-gray-800 !shadow-none !border-2 !border-gray-600 transition duration-200">
+                        Lihat Leaderboard
+                    </button>
+                    <button onclick="handleLogout()" class="game-btn w-full py-3 bg-gray-500 hover:bg-gray-400 !border-b-gray-600 !shadow-none !border-2 !border-gray-600 transition duration-200">
+                        Logout
+                    </button>
+                 </div>
+            </div>
+
+            <!-- Quiz Screen -->
+            <div id="quiz-screen" class="hidden">
+                <div class="flex justify-between items-center mb-6 text-indigo-400 font-semibold">
+                    <p class="text-base">Soal: <span id="question-number" class="text-lg">1</span>/<span class="text-gray-400">40</span></p>
+                    <p class="text-xl">SKOR: <span id="current-score" class="text-yellow-400 text-2xl">0</span></p>
+                </div>
+                <div id="progress-bar-container" class="h-2 bg-gray-700 rounded-full mb-6 overflow-hidden">
+                    <div id="progress-bar" class="h-full bg-yellow-500 transition-all duration-300" style="width: 0%;"></div>
+                </div>
+                <div id="question-box" class="min-h-[120px] flex items-center justify-center text-xl font-bold text-center mb-6 p-6 bg-gray-800 rounded-2xl border-l-4 border-yellow-500 shadow-xl">
+                    Pertanyaan akan muncul di sini.
+                </div>
+                <div id="options-container" class="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <button class="option-btn w-full p-4" data-index="0" onclick="checkAnswer(0)">Opsi A</button>
+                    <button class="option-btn w-full p-4" data-index="1" onclick="checkAnswer(1)">Opsi B</button>
+                    <button class="option-btn w-full p-4" data-index="2" onclick="checkAnswer(2)">Opsi C</button>
+                    <button class="option-btn w-full p-4" data-index="3" onclick="checkAnswer(3)">Opsi D</button>
+                    <button class="option-btn w-full p-4" data-index="4" onclick="checkAnswer(4)">Opsi E</button>
+                </div>
+                <div class="flex justify-center gap-4 mt-8 pt-4 border-t border-gray-700">
+                    <button id="powerup-5050" class="game-btn py-3 px-6 text-base flex items-center bg-green-600 !border-b-green-900 hover:bg-green-500" onclick="usePowerUp(0)">
+                        <span class="mr-2 text-xl font-black">½</span> 50/50 (<span id="count-5050">1</span>)
+                    </button>
+                    <button id="powerup-skip" class="game-btn py-3 px-6 text-base flex items-center bg-red-600 !border-b-red-900 hover:bg-red-500" onclick="usePowerUp(1)">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-1" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm-3.5-7.5a.5.5 0 011 0V11h5v-.5a.5.5 0 011 0v1a.5.5 0 01-.5.5h-6a.5.5 0 01-.5-.5v-1z" clip-rule="evenodd" /></svg>
+                        Lewati (<span id="count-skip">1</span>)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Result Screen -->
+            <div id="result-screen" class="hidden text-center p-6">
+                <h2 class="ultimate-title text-4xl font-extrabold mb-4">SKOR ULTIMATE!</h2>
+                <p class="text-xl text-gray-300">Anda telah menyelesaikan tantangan, <span id="user-display-name-final" class="font-bold text-indigo-400"></span>!</p>
+                <div class="score-text text-6xl font-extrabold my-6 text-yellow-500">
+                    <span id="final-score">0</span>/<span id="total-questions-final">40</span>
+                </div>
+                <p class="text-sm mb-8 text-gray-500">ID Sesi Anda: <span id="user-id-final"></span></p>
+
+                <button id="save-score-btn" onclick="saveScore()" class="game-btn w-full py-3 bg-red-600 hover:bg-red-500 !border-b-red-900 transition duration-200 mb-4">
+                    Simpan Skor ke Leaderboard 🔥
+                </button>
+                <button onclick="showLeaderboard(true)" class="game-btn w-full py-3 bg-gray-600 hover:bg-gray-500 !border-b-gray-700 transition duration-200">
+                    Lihat Leaderboard Top 10
+                </button>
+                <button onclick="showScreen('start-screen')" class="game-btn w-full py-3 mt-4 transition duration-200">
+                    Main Lagi
+                </button>
+            </div>
+
+            <!-- Leaderboard Screen -->
+            <div id="leaderboard-screen" class="hidden p-6">
+                <h2 class="ultimate-title text-4xl font-extrabold text-center mb-6">HALL OF FAME 🥇</h2>
+                <div id="leaderboard-list" class="flex flex-col space-y-2">
+                    <p id="leaderboard-loading" class="text-center text-gray-400">Memuat data...</p>
+                </div>
+                <button onclick="showScreen('start-screen')" class="game-btn w-full py-3 mt-8 bg-gray-600 hover:bg-gray-500 !border-b-gray-700 transition duration-200">
+                    Kembali ke Menu Kuis
+                </button>
+            </div>
+
+            <!-- Admin Answer Key Screen -->
+            <div id="admin-key-screen" class="hidden p-6">
+                <h2 class="text-3xl font-bold text-red-400 text-center mb-6">KUNCI JAWABAN LENGKAP (40 SOAL)</h2>
+                <div id="answer-key-list" class="space-y-4 max-h-96 overflow-y-auto pr-2">
+                    <!-- Jawaban dimasukkan di sini -->
+                </div>
+                <button onclick="showScreen('admin-menu-screen')" class="game-btn w-full py-3 mt-8 bg-gray-600 hover:bg-gray-500 !border-b-gray-700 transition duration-200">
+                    Kembali ke Dasbor Admin
+                </button>
+            </div>
+
+            <button id="logout-button" onclick="handleLogout()"
+                    class="w-full flex justify-center py-2 px-4 border border-transparent rounded-md shadow-sm text-sm font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 mt-6">
+                Logout
+            </button>
+        </div>
+        <!-- Area Konten Dinamis (Akhir) -->
+
+        <!-- Custom Modal for Notifications (Instead of alert()) -->
+        <div id="custom-modal" class="fixed inset-0 bg-black bg-opacity-70 flex items-center justify-center hidden z-50 transition-opacity duration-300 opacity-0">
+            <div class="bg-gray-800 p-8 rounded-xl shadow-2xl max-w-sm w-full border-t-4 border-indigo-500 transform scale-90 transition-transform duration-300">
+                <h3 id="modal-title" class="text-xl font-bold mb-4 text-white">Notifikasi</h3>
+                <p id="modal-message" class="text-gray-300 mb-6"></p>
+                <button onclick="closeModal()" class="game-btn w-full py-2 !bg-indigo-600 !border-b-indigo-900">OKE</button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // Data pengguna tiruan (Mock Users)
+        const USERS = [
+            { username: 'admin', password: '123', role: 'Admin' },
+            { username: 'user', password: '456', role: 'User' }
+        ];
+        
+        // Data Soal (Total 40 Soal) - Diambil dari versi Quiz Ultimate
+        const questions = [
+    { question: "Proposal usaha merupakan dokumen tertulis yang disiapkan oleh para pengusaha yang bersi Gambaran semua unsur yang relevan baik secara internal maupun eksternal mengenai proyek baru. Sebuah proposal usaha harus bersifat …", options: ["Asli", "Realistis", "Duplikatif", "Aplikatif", "Asli dan realistis"], answerIndex: 1 }, // Jawaban Kamu : B (Realistis)
+    { question: "Dalam manufaktur, perakitan bertujuan untuk menggabungkan komponen menjadi barang jadi. Tujuannya adalah untuk mempermudah proses pengangkutan dan pengiriman produk ke pasar, serta memenuhi permintaan konsumen. Kegiatan pengabungan dua buah bagian atau lebih sehingga membentuk produk jadi disebut kegiatan …", options: ["Pemasaran", "Produksi", "Pengujian", "Perencanaan", "Perakitan"], answerIndex: 4 }, // Jawaban Kamu : Perakitan
+    { question: "Rini ingin membuka usaha coffee shop di teras sebuah taman ibu kota. Selain menyiapkan modal namun dia juga harus memperhatikan para pesaingnya. Rini harus memperhatikan …", options: ["Strategi bersaing", "Segmen pasar", "Perkembangan teknologi", "Perencanaan platform produk", "Evaluasi peluang produk baru"], answerIndex: 0 }, // Jawaban Kamu : A (Strategi bersaing)
+    { question: "Calon konsumen atau klien yakin bahwa suatu produk baik berupa barang atau jasa yang digunakan memiliki kwalitas dan kompetensi yang baik dengan menggunakan...", options: ["Standardisasi", "Dasar ilmiah", "Dasar nonnilmiah", "Spesifikasi produk", "Dasar pengujian produk"], answerIndex: 0 }, // Jawaban Kamu : A (Standardisasi)
+    { question: "Jika perusahaan akan memproduksi dan menjual lebih dari satu jenis produk, aspek yang tidak terdapat didalamnya adalah …", options: ["Jenis produk", "Cara", "Tempat", "Kombinasi produk", "Pemasaran"], answerIndex: 3 }, // Jawaban Kamu : D (Kombinasi produk)
+    { question: "Simbol khusus sebagai penanda karya yang dipublikasikan milik orang lain adalah …", options: ["Trade mark", "Servis mark", "Registered mark", "Registered", "Copyright"], answerIndex: 4 }, // Jawaban Kamu : E (Copyright)
+    { question: "Kesempatan bagi seseorang atau sekelompok orang untuk membuka suatu usaha agar mendapatkan keuntungan sesuai dengan tujuan disebut …", options: ["Peluang untung", "Peluang usaha", "Kesempatan usaha", "Kesempatan bisnis", "Keuntungan bisnis"], answerIndex: 1 }, // Jawaban Kamu : B (Peluang usaha)
+    { question: "Informasi yang ingin disampaikan dalam tulisan prosesor 'core I7 8Th gen' adalah …", options: ["Versi prosesor dan teknologi yang diusung", "Logo Perusahaan", "Keceptan CPU", "Jenis Prosesor", "Jumlah core"], answerIndex: 0 }, // Jawaban Kamu : A (Versi prosesor dan teknologi yang diusung)
+    { question: "Undang-undang NO. 30 tahun 2000 membahas tentang …", options: ["Rahasia dagang", "Merek", "Hak Paten", "Paten", "Kepabean"], answerIndex: 0 }, // Jawaban Kamu : A (Rahasia dagang)
+    { question: "Promosi apa yang sebaiknya digunakan siswa untuk memperluas penjualan makanan ringan …", options: ["Penjualan langsung", "Penjualan online", "Penjualan door to door", "Penjualan pesanan", "Penjualan face to face"], answerIndex: 1 }, // Jawaban Kamu : B (Penjualan online)
+    { question: "Proposal usaha mencakup dua hal utama yaitu …", options: ["Fungsi dan rencana", "Strategi dan fungsi", "Strategi dan sasaran", "Sasaran dan fungsi", "Rencana dan fungsi"], answerIndex: 0 }, // Jawaban Kamu : A (Fungsi dan rencana)
+    { question: "Contoh inovasi penjualan suatu produk, dimana pengiriman barang dilakukan secara langsung seperti …", options: ["Penjualan secara online, melalui pemesanan lewat telepon dan melalui TV", "Penjualan secara online, melalui distributor dan agen", "Penjualan melalui TV, para sales, dan distributor", "Penjualan melalui distributor besar dan kecil", "Penjualan melalui surat kabar, tabloid dan lain-lain"], answerIndex: 0 }, // Jawaban Kamu : A (Penjualan secara online, melalui pemesanan lewat telepon dan melalui TV)
+    { question: "Berdasarkan kasus kelangkaan BBM, sumber usaha dapat berasal dari …", options: ["Pengalaman", "Wawasan dan pengetahuan", "Keahlian diri sendiri", "Fenomena sekitar", "Permintaan pasar"], answerIndex: 3 }, // Jawaban Kamu : D (Fenomena sekitar)
+    { question: "Proses standardisasi yang menetapkan operasi urutan, pusat-pusat kerja, standar dan peralatan adalah …", options: ["Perencanaan produk", "Pengujian", "Rute produksi", "Proses rencana", "Perencanaan produksi"], answerIndex: 2 }, // Jawaban Kamu : C (Rute produksi)
+    { question: "Segmentasi pasar berdasarkan usia, jenis kelamin, tingkat ekonomi, dan tingkat pendidikan termasuk segmentasi …", options: ["Segmentasi pasar geografi", "Segementasi pasar psikografi", "Segmentasi pasar demografi", "Segmentasi pasar sociocultural", "Segmentasi pasar hybrid"], answerIndex: 2 }, // Jawaban Kamu : C (Segmentasi pasar demografi)
+    { question: "Media promosi berikut ini yang tidak termasuk kedalam klasifikasi pamphlet adalah …", options: ["Booklet", "Katalog", "Kartu nama", "Flyer", "Poster"], answerIndex: 4 }, // Jawaban Kamu : E (Poster)
+    { question: "Dodol buah menjadi lembek dan cepat berjamur. Kesalahan terjadi pada proses ...", options: ["Penimbangan baban", "Pencampuran bahan", "Pemasakan adonan", "Pengangkatan adonan", "Pengemasan produk"], answerIndex: 3 }, // Jawaban Kamu : D (Pengangkatan adonan)
+    { question: "Pengujian yang digunakan untuk membuat taksiran penjualan dari produk baru ...", options: ["Preperensi dan kepuasaan", "Pasar simulasi", "Pelayanan", "Teknis", "Pasar"], answerIndex: 0 }, // Jawaban Kamu : A (Preperensi dan kepuasaan)
+    { question: "Inti dari strategi pemasaran yang dilakukan oleh perusahaan adalah …", options: ["Bauran produksi", "Marketing mix", "Segementting", "Targeting", "Positioning"], answerIndex: 1 }, // Jawaban Kamu : B (Marketing mix)
+    { question: "Langkah-langkah dalam pengembangan produk baru terdiri atas 5 langkah yaitu …", options: ["Pencarian gagasan, seleksi produk, produksi massal, desain produk pendahuluan, pengujian", "Seleksi produk, promosi, produksi massal, desain produk pendahuluan, pencarian gagasan", "Pencarian gagasan, seleksi produk, desain produk pendahuluan, pengujian, desain akhir", "Desain akhir, desain produk pendahuluan, promosi, produksi massal, produksi bertahap", "Produksi bertahap, promosi, produksi massal, desain produk pendahuluan, pencarian gagasan"], answerIndex: 2 }, // Jawaban Kamu : C (Pencarian gagasan, seleksi produk, desain produk pendahuluan, pengujian, desain akhir)
+    { question: "Yang menyebabkan produksi massal sangat efektif dibandingkan dengan produksi satuan adalah …", options: ["Biaya rendah dan produksi banyak", "Biaya sedang dan produksi sedang", "Biaya tinggi dan produksi tinggi", "Biaya sedang dan produksi tinggi", "Biaya rendah dan produksi rendah"], answerIndex: 0 }, // Jawaban Kamu : A (Biaya rendah dan produksi banyak)
+    { question: "Pada media interaktif internet merupakan komponen utama sehingga media interaktif biasa disebut sebagai pemasaran …", options: ["Langsung", "Tidak langsung", "Face to face", "Offline", "Online"], answerIndex: 4 }, // Jawaban Kamu : E (Online)
+    { question: "Fungsi kemasan sebagai ... (jika suatu produk memiliki kemasan seperti gambar di bawah ini)", options: ["Physical production", "Barrier Protection", "Reducig theft", "Convenience", "Marketing"], answerIndex: 1 }, // Jawaban Kamu : B (Barrier Protection)
+    { question: "Hasil dari kegiatan produksi yang mempunyai sifat-sifat fisik dan kimia, serta ada jangka waktu antara saat diproduksi dengan saat produk tersebut dikonsumsi atau digunakan disebut …", options: ["Jasa", "Produksi", "Perencanaan produk", "Barang", "Pangan"], answerIndex: 3 }, // Jawaban Kamu : D (Barang)
+    { question: "Untuk meningkatkan penjualan atau untuk meningkatkan jumlah pelanggan dalam waktu singkat, kegiatan strategi promosi yang dapat dilakukan adalah …", options: ["Iklan", "Publisitas", "Penjualan prbadi", "Pemasaran langsung", "Promosi penjualan"], answerIndex: 4 }, // Jawaban Kamu : E (Promosi penjualan)
+    { question: "Pengujian dengan cara membuat prototipe yang merupakan approximation (perkiraan ) produk akhir adalah…", options: ["Technical testing (pengujian teknis)", "Pengujian preferensi", "Pengujian kepuasan", "Pengujian pasar", "Test markets"], answerIndex: 0 }, // Jawaban Kamu : A (Technical testing (pengujian teknis))
+    { question: "Biaya yang mencakup semua hal yang dikeluarkan dari awal sampai barang siap dijual ke konsumen atau pasar Biaya yang digunakan untuk modal peralatan dan alat bantu serta biaya produksi setiap unit disebut biaya …", options: ["Pengembangan", "Tenaga kerja", "Variabel", "Produksi", "Bahan mentah"], answerIndex: 3 }, // Jawaban Kamu : D (Produksi)
+    { question: "Perusahaan yang menggunakan proses produksi terus-menerus di dalam usahanya sudah pasti memiliki urutan-urutan yang dimulai dari …", options: ["Bahan mentah sampai proses produksi akhir", "Bahan mentah sampai proses produksi awal", "Bahan alam sampai proses produksi akhir", "Bahan jadi sampai dengan menjadi produksi akhir", "Bahan baku sampai dengan produksi awal"], answerIndex: 0 }, // Jawaban Kamu : A (Bahan mentah sampai proses produksi akhir)
+    { question: "Peluang usaha IT (pemasaran internet) dapat memperoleh penghasilan, yaitu …", options: ["Rating", "Adsense/advertising", "Tidak memikirkan profit", "Keuntungan berupa dukungan sosial", "Dihitung berdasarkan jumlah download dalam playstore"], answerIndex: 1 }, // Jawaban Kamu : B (Adsense/advertising)
+    { question: "Alat yang harus digunakan dalam proses pembuatan permen adalah ... (1) Tutup muka; 2) Masker; 3) Sarung tangan plastik; 4) Sarung tangan kain; 5) Sepatu boot; 6) Sandal jepit; 7) Celemek.", options: ["1, 2, 4, 7", "1, 2, 3, 7", "1, 3, 6, 7", "2, 4, 5, 7", "2, 4, 5, 7"], answerIndex: 1 }, // Jawaban Kamu : B (1, 2, 3, 7)
+    { question: "Berikut ini yang bukan bentuk-bentuk promosi adalah …", options: ["Story telling", "Advertensi", "Personal selling", "Sales promotion", "Publicity"], answerIndex: 0 }, // Jawaban Kamu : A (Story telling)
+    { question: "Dalam penentuan logo dan moto perusahaan hal yang harus dipertimbangkan adalah …", options: ["Harus mudah diingat", "Harus berwarna", "Bersifat konfleks", "Dibuat dengan kalimat padat", "Dibuat secara sederhana"], answerIndex: 0 }, // Jawaban Kamu : A (Harus mudah diingat)
+    { question: "Karakteristik prototipe ini sesuai dengan pernyataan prototype sebagai …", options: ["Basic model", "New prototype", "Prototype By Order", "Prototype By Research", "Sutainable prototipe"], answerIndex: 0 }, // Jawaban Kamu : A (Basic model)
+    { question: "Tahapan perencanaan produksi dengan cara menentukan jalur produk tersebut akan diproses menjadi bahan jadi adalah tahapan …", options: ["Evaluating", "Routing", "Scheduling", "Dispatching", "Follow Up"], answerIndex: 1 }, // Jawaban Kamu : B (Routing)
+    { question: "Menyediakan produk atau jasa layanan yang sudah sesuai standar yang sudah ditetapkan merupakan peran dari pihak …", options: ["Pemerintah", "Perusahaan", "Distributor", "Pemasar", "Produsen"], answerIndex: 4 }, // Jawaban Kamu : Produsen
+    { question: "Iklan yang berupa teks link yang cara kerjanya adalah dengan menganalisa halaman website anda secara berkelanjutan disebut iklan …", options: ["Iklan daftar local", "Iklan konten", "Iklan direktori online", "Iklan kontekstual", "Iklan link"], answerIndex: 3 }, // Jawaban Kamu : D (Iklan kontekstual)
+    { question: "Salah satu perencanaan yang berkaitan dengan kapan produksi dimulai dan kapan produksi diakhiri termasuk dalam pengendalian …", options: ["Tenaga kerja", "Bahan baku", "Kualitas", "Proses produksi", "Biaya produksi"], answerIndex: 3 }, // Jawaban Kamu : D (Proses produksi)
+    { question: "Penjadwalan yang menetapkan waktu produk akan digunakan atau dipasarkan adalah …", options: ["Backstreet", "Backward", "Forward", "Akward", "Intime"], answerIndex: 1 }, // Jawaban Kamu : B (Backward)
+    { question: "Pendahuluan dalam proposal berisi …", options: ["Penjadwalan kegiatan", "Informasi usaha", "Kriteria pelanggan", "Biodata perusahaan", "Latar belakang"], answerIndex: 3 }, // Jawaban Kamu : D (Biodata perusahaan)
+    { question: "Bentuk tahapan dengan melakukan wawancara kepada target segmen pasar untuk mendapatkan pemahaman terhadap sikap, motivasi, dan perilaku konsumen adalah tahapan …", options: ["Tahap awal", "Tahap monitoring", "Tahap survey", "Tahap analisis", "Tahap pembentukan"], answerIndex: 3 } // Jawaban Kamu : D (Tahap analisis)
+];
+
+        // --- Variabel Quiz & DOM ---
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let userName = '';
+        const totalQuestions = questions.length;
+        let powerUpCounts = [1, 1]; 
+        let loggedInUser = null; // Store mock login user object
+        
+        const loginForm = document.getElementById('login-form');
+        const loginArea = document.getElementById('login-area');
+        const contentArea = document.getElementById('content-area');
+        const errorMsg = document.getElementById('error-message');
+        const headerTitle = document.getElementById('header-title');
+        
+        // Screens
+        const adminMenuScreen = document.getElementById('admin-menu-screen');
+        const startScreen = document.getElementById('start-screen');
+        const quizScreen = document.getElementById('quiz-screen');
+        const resultScreen = document.getElementById('result-screen');
+        const leaderboardScreen = document.getElementById('leaderboard-screen');
+        const adminKeyScreen = document.getElementById('admin-key-screen');
+        const nameInputScreen = document.getElementById('name-input-screen'); // BARU
+        
+        // Quiz Elements
+        const progressBar = document.getElementById('progress-bar');
+        const questionNumberEl = document.getElementById('question-number');
+        const currentScoreEl = document.getElementById('current-score');
+        const questionBox = document.getElementById('question-box');
+        const optionsContainer = document.getElementById('options-container');
+        const optionButtons = optionsContainer.querySelectorAll('.option-btn');
+        const finalScoreEl = document.getElementById('final-score');
+        const totalQuestionsFinalEl = document.getElementById('total-questions-final');
+        const powerup5050Btn = document.getElementById('powerup-5050');
+        const powerupSkipBtn = document.getElementById('powerup-skip');
+        const count5050El = document.getElementById('count-5050');
+        const countSkipEl = document.getElementById('count-skip');
+        const userDisplayNameFinalEl = document.getElementById('user-display-name-final');
+        const userIdFinalEl = document.getElementById('user-id-final');
+        const saveScoreBtn = document.getElementById('save-score-btn');
+        const leaderboardListEl = document.getElementById('leaderboard-list');
+        const leaderboardLoadingEl = document.getElementById('leaderboard-loading');
+        const modal = document.getElementById('custom-modal');
+        const modalTitle = document.getElementById('modal-title');
+        const modalMessage = document.getElementById('modal-message');
+        const confettiOverlay = document.getElementById('confetti-overlay');
+        const currentUserSpan = document.getElementById('current-user');
+        const currentRoleSpan = document.getElementById('current-role');
+        const quizUserNameEl = document.getElementById('quiz-user-name');
+        const answerKeyListEl = document.getElementById('answer-key-list');
+
+
+        // --- Utility Functions ---
+
+        function showModal(title, message) {
+            modalTitle.textContent = title;
+            modalMessage.textContent = message;
+            modal.classList.remove('hidden');
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                modal.querySelector('div').classList.remove('scale-90');
+            }, 10);
+        }
+
+        window.closeModal = function() {
+            modal.classList.add('opacity-0');
+            modal.querySelector('div').classList.add('scale-90');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+            }, 300);
+        }
+
+        function triggerConfetti() {
+            for (let i = 0; i < 50; i++) {
+                const piece = document.createElement('div');
+                piece.classList.add('confetti-piece');
+                piece.style.left = `${Math.random() * 100}vw`;
+                piece.style.backgroundColor = `hsl(${Math.random() * 360}, 100%, 50%)`;
+                piece.style.animationDelay = `${Math.random() * 2}s`;
+                piece.style.animationDuration = `${Math.random() * 3 + 2}s`;
+                confettiOverlay.appendChild(piece);
+            }
+            setTimeout(() => confettiOverlay.innerHTML = '', 5000);
+        }
+        
+        /**
+         * Mengganti layar yang ditampilkan.
+         * @param {string} screenId - ID layar yang akan ditampilkan.
+         */
+        function showScreen(screenId) {
+            adminMenuScreen.classList.add('hidden');
+            startScreen.classList.add('hidden');
+            quizScreen.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            leaderboardScreen.classList.add('hidden');
+            adminKeyScreen.classList.add('hidden');
+            nameInputScreen.classList.add('hidden'); // Sembunyikan layar input nama
+
+            document.getElementById(screenId).classList.remove('hidden');
+            
+            // Set header title based on screen
+            if (screenId === 'admin-key-screen') {
+                headerTitle.textContent = 'Kunci Jawaban';
+            } else if (screenId === 'leaderboard-screen') {
+                headerTitle.textContent = 'Leaderboard';
+            } else if (screenId === 'name-input-screen') { // BARU
+                 headerTitle.textContent = 'Setup Nama Panggilan';
+            } else {
+                 headerTitle.textContent = 'Quiz Ultimate'; // Default for login/start/quiz
+            }
+        }
+
+        /**
+         * Menampilkan Layar Input Nama Panggilan (Hanya untuk User Biasa).
+         */
+        function showNameInputScreen(defaultName) {
+            showScreen('name-input-screen');
+            document.getElementById('display-name').value = defaultName || 'Pemain ULTIMATE';
+            
+            // Tambahkan event listener untuk form input nama
+            document.getElementById('name-form').onsubmit = (e) => {
+                e.preventDefault();
+                const newDisplayName = document.getElementById('display-name').value;
+                saveCustomName(newDisplayName);
+            };
+        }
+
+        /**
+         * Menyimpan nama panggilan kustom dan melanjutkan ke menu kuis.
+         */
+        function saveCustomName(newDisplayName) {
+            if (!loggedInUser) return;
+
+            const trimmedName = newDisplayName.trim().substring(0, 15);
+            loggedInUser.displayName = trimmedName || loggedInUser.username;
+            localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
+
+            // Redirect ke menu kuis
+            showScreen('start-screen');
+            updateUI(loggedInUser); // Update UI dengan nama baru
+        }
+        
+        /**
+         * Menampilkan Kunci Jawaban Lengkap (Hanya untuk Admin).
+         */
+        window.showAdminKey = function() {
+            showScreen('admin-key-screen');
+            answerKeyListEl.innerHTML = ''; 
+
+            const answerHtml = questions.map((q, index) => {
+                const qNumber = index + 1;
+                const correctAnswer = q.options[q.answerIndex];
+                const correctLetter = String.fromCharCode(65 + q.answerIndex);
+                
+                return `
+                    <div class="p-3 bg-gray-800 rounded-lg admin-answer-item shadow-lg">
+                        <p class="font-bold text-lg text-indigo-300 mb-1">Soal ${qNumber}:</p>
+                        <p class="text-sm text-gray-400 mb-2">${q.question}</p>
+                        <p class="font-bold text-green-400">Jawaban: (${correctLetter}) ${correctAnswer}</p>
+                    </div>
+                `;
+            }).join('');
+
+            answerKeyListEl.innerHTML = answerHtml;
+        }
+
+        // --- Quiz Flow Functions ---
+        
+        window.startQuiz = function() {
+            // Reset game state
+            currentQuestionIndex = 0;
+            score = 0;
+            powerUpCounts = [1, 1]; 
+            totalQuestionsFinalEl.textContent = totalQuestions;
+            saveScoreBtn.disabled = false;
+            saveScoreBtn.hasSaved = false;
+
+            showScreen('quiz-screen');
+            updatePowerUpDisplay();
+            showQuestion();
+        }
+
+        function showQuestion() {
+            if (currentQuestionIndex >= totalQuestions) {
+                showResult();
+                return;
+            }
+            
+            const q = questions[currentQuestionIndex];
+            
+            // Update UI
+            questionNumberEl.textContent = currentQuestionIndex + 1;
+            currentScoreEl.textContent = score;
+            questionBox.textContent = `${currentQuestionIndex + 1}. ${q.question}`;
+            questionBox.style.animation = 'none'; 
+            void questionBox.offsetWidth; 
+            questionBox.style.animation = 'fadeIn 0.5s ease-in-out';
+            
+            // Reset tombol opsi
+            optionButtons.forEach((button, index) => {
+                const optionText = q.options[index] || '';
+                button.textContent = `${String.fromCharCode(65 + index)}. ${optionText}`;
+                button.classList.remove('correct', 'incorrect', 'disabled', 'opacity-30', 'hidden');
+                button.onclick = () => checkAnswer(index);
+
+                if (!q.options[index]) {
+                     button.classList.add('hidden');
+                }
+            });
+
+            // Update Progress Bar
+            const progressPercentage = (currentQuestionIndex / totalQuestions) * 100;
+            progressBar.style.width = `${progressPercentage}%`;
+            
+            updatePowerUpDisplay();
+        }
+
+        window.checkAnswer = function(selectedIndex) {
+            const correctAnswerIndex = questions[currentQuestionIndex].answerIndex;
+            const selectedButton = optionButtons[selectedIndex];
+            
+            optionButtons.forEach(btn => btn.classList.add('disabled'));
+
+            if (selectedIndex === correctAnswerIndex) {
+                score++;
+                currentScoreEl.textContent = score; 
+                selectedButton.classList.add('correct');
+            } else {
+                selectedButton.classList.add('incorrect');
+                const correctButton = optionButtons[correctAnswerIndex];
+                if (correctButton && !correctButton.classList.contains('hidden')) {
+                     correctButton.classList.add('correct');
+                }
+            }
+            setTimeout(nextQuestion, 1500);
+        }
+
+        function nextQuestion() {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < totalQuestions) {
+                showQuestion();
+            } else {
+                progressBar.style.width = `100%`;
+                showResult();
+            }
+        }
+
+        window.usePowerUp = function(typeIndex) {
+            if (powerUpCounts[typeIndex] === 0) {
+                showModal('Gagal', 'Power-Up ini sudah habis!');
+                return;
+            }
+
+            powerUpCounts[typeIndex]--;
+
+            if (typeIndex === 0) { // 50/50
+                apply5050();
+                showModal('Power-Up Aktif', 'Dua jawaban salah telah disembunyikan. Pilih dengan bijak!');
+            } else if (typeIndex === 1) { // Skip
+                nextQuestion();
+                showModal('Power-Up Aktif', 'Pertanyaan dilewati. Anda tidak mendapat atau kehilangan skor.');
+            }
+
+            updatePowerUpDisplay();
+        }
+
+        function apply5050() {
+            const correctAnswerIndex = questions[currentQuestionIndex].answerIndex;
+            const incorrectIndices = [];
+            
+            optionButtons.forEach((btn, index) => {
+                if (index !== correctAnswerIndex && !btn.classList.contains('hidden')) {
+                    incorrectIndices.push(index);
+                }
+            });
+            
+            const indicesToHide = [];
+            const countToHide = Math.min(2, incorrectIndices.length);
+
+            while (indicesToHide.length < countToHide) {
+                const randomIndex = Math.floor(Math.random() * incorrectIndices.length);
+                indicesToHide.push(incorrectIndices.splice(randomIndex, 1)[0]);
+            }
+
+            indicesToHide.forEach(index => {
+                optionButtons[index].classList.add('disabled', 'opacity-30');
+                optionButtons[index].textContent = `${String.fromCharCode(65 + index)}. ❌ Dihilangkan`;
+            });
+        }
+
+        function updatePowerUpDisplay() {
+            count5050El.textContent = powerUpCounts[0];
+            countSkipEl.textContent = powerUpCounts[1];
+
+            powerup5050Btn.disabled = powerUpCounts[0] === 0;
+            powerupSkipBtn.disabled = powerUpCounts[1] === 0;
+            
+            powerup5050Btn.onclick = powerUpCounts[0] > 0 ? () => usePowerUp(0) : null;
+            powerupSkipBtn.onclick = powerUpCounts[1] > 0 ? () => usePowerUp(1) : null;
+        }
+
+        function showResult() {
+            showScreen('result-screen');
+            finalScoreEl.textContent = score;
+            const displayName = loggedInUser ? (loggedInUser.displayName || loggedInUser.username) : 'Pemain Anonim';
+            userDisplayNameFinalEl.textContent = displayName;
+            userIdFinalEl.textContent = window.currentUserId ? window.currentUserId.substring(0, 8) : 'N/A';
+            
+            if (score >= totalQuestions * 0.75) {
+                triggerConfetti();
+            }
+
+            if (window.currentUserId && !saveScoreBtn.hasSaved) {
+                saveScoreBtn.disabled = false;
+            } else {
+                saveScoreBtn.disabled = true;
+            }
+             // Reset save button appearance for potential replay
+            saveScoreBtn.textContent = 'Simpan Skor ke Leaderboard 🔥';
+            saveScoreBtn.classList.remove('bg-green-600', 'hover:bg-green-500', '!border-b-green-900');
+            saveScoreBtn.classList.add('bg-red-600', 'hover:bg-red-500', '!border-b-red-900');
+        }
+
+        window.saveScore = async function() {
+            if (saveScoreBtn.hasSaved || !loggedInUser) return;
+            saveScoreBtn.disabled = true;
+            saveScoreBtn.textContent = 'Menyimpan Skor...';
+            
+            const playerName = loggedInUser.displayName || loggedInUser.username; // Gunakan display name
+
+            const success = await window.saveScoreToFirestore(playerName, score);
+            
+            if (success) {
+                saveScoreBtn.textContent = 'SKOR TERSIMPAN! ✅';
+                saveScoreBtn.hasSaved = true;
+                saveScoreBtn.classList.remove('bg-red-600', 'hover:bg-red-500', '!border-b-red-900');
+                saveScoreBtn.classList.add('bg-green-600', 'hover:bg-green-500', '!border-b-green-900');
+                showModal('Sukses!', `Skor ${score} berhasil disimpan ke Hall of Fame!`);
+            } else {
+                saveScoreBtn.textContent = 'Gagal Menyimpan (Coba Lagi)';
+                saveScoreBtn.disabled = false;
+                showModal('Gagal!', 'Terjadi kesalahan saat menyimpan skor. Pastikan koneksi Anda baik.');
+            }
+        }
+        
+        window.showLeaderboard = async function(fromResult = false) {
+            showScreen('leaderboard-screen');
+            leaderboardListEl.innerHTML = '';
+            leaderboardLoadingEl.classList.remove('hidden');
+            
+            const scores = await window.fetchLeaderboardData();
+
+            leaderboardLoadingEl.classList.add('hidden');
+
+            if (scores.length === 0) {
+                leaderboardListEl.innerHTML = '<p class="text-center text-gray-500 mt-4">Belum ada skor yang tersimpan. Jadilah yang pertama!</p>';
+                return;
+            }
+
+            const tableHtml = `
+                <table class="w-full text-left text-sm text-gray-200">
+                    <thead>
+                        <tr class="text-xs uppercase text-gray-400">
+                            <th class="py-3 px-4">Rank</th>
+                            <th class="py-3 px-4">Nama Pahlawan</th>
+                            <th class="py-3 px-4">Skor Tertinggi</th>
+                            <th class="py-3 px-4 hidden sm:table-cell">Waktu</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-800">
+                        ${scores.map((s, index) => {
+                            const rankStyle = index === 0 ? 'bg-yellow-500 text-gray-900 font-extrabold shadow-lg' : 'bg-gray-800 hover:bg-gray-700';
+                            return `
+                                <tr class="${rankStyle} transition duration-200">
+                                    <td class="py-3 px-4 text-lg font-extrabold">${index + 1}</td>
+                                    <td class="py-3 px-4 truncate max-w-[150px]">${s.name}</td>
+                                    <td class="py-3 px-4 text-xl font-extrabold text-yellow-300">${s.score}</td>
+                                    <td class="py-3 px-4 text-xs text-gray-500 hidden sm:table-cell">${s.timestamp.toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</td>
+                                </tr>
+                            `;
+                        }).join('')}
+                    </tbody>
+                </table>
+            `;
+            leaderboardListEl.innerHTML = tableHtml;
+        }
+        
+        // --- Role & Auth Logic ---
+
+        function handleLogin(event) {
+            event.preventDefault();
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            const user = USERS.find(u => u.username === username && u.password === password);
+
+            if (user) {
+                errorMsg.classList.add('hidden');
+                
+                // Coba ambil data pengguna dari Local Storage
+                let storedUser = JSON.parse(localStorage.getItem('loggedInUser'));
+
+                // 1. Cek jika sudah pernah login dengan username ini DAN sudah punya display name
+                if (storedUser && storedUser.username === user.username && storedUser.displayName) {
+                    loggedInUser = storedUser;
+                    localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser)); // Update sesi
+                    updateUI(loggedInUser);
+                    return;
+                }
+
+                // 2. Jika baru login atau belum punya displayName
+                loggedInUser = { ...user, displayName: user.username }; // Default display name adalah username
+                
+                if (user.role === 'User') {
+                    // Jika User, paksa ke layar input nama
+                    loginArea.classList.add('hidden');
+                    contentArea.classList.remove('hidden');
+                    showNameInputScreen(`Pemain ${user.username.toUpperCase()}`);
+                } else {
+                    // Admin langsung update UI
+                    localStorage.setItem('loggedInUser', JSON.stringify(loggedInUser));
+                    updateUI(loggedInUser);
+                }
+
+            } else {
+                errorMsg.textContent = 'Nama pengguna atau kata sandi salah.';
+                errorMsg.classList.remove('hidden');
+            }
+        }
+
+        function updateUI(user) {
+            if (user) {
+                // Gunakan displayName, fallback ke username jika null
+                const displayName = user.displayName || user.username; 
+                
+                // Sembunyikan login, tampilkan konten
+                loginArea.classList.add('hidden');
+                contentArea.classList.remove('hidden');
+                
+                // Update semua elemen yang menampilkan nama
+                currentUserSpan.textContent = displayName;
+                currentRoleSpan.textContent = user.role;
+                quizUserNameEl.textContent = displayName;
+                userDisplayNameFinalEl.textContent = displayName;
+
+                // Logika Role
+                if (user.role === 'Admin') {
+                    showScreen('admin-menu-screen');
+                    headerTitle.textContent = 'Dasbor Admin';
+                    document.getElementById('app-container').classList.add('border-red-500');
+                } else if (document.getElementById('content-area').classList.contains('hidden') && !nameInputScreen.classList.contains('hidden')) {
+                     // Biarkan di name input screen jika belum selesai
+                     // Ini mencegah user yang baru login sebagai 'User' tapi tidak menyelesaikan input nama langsung loncat
+                     // Namun, jika sudah ada displayName, langsung ke start-screen
+                     if (user.displayName) {
+                        showScreen('start-screen');
+                     } else {
+                         // Stay on name input screen
+                     }
+                } else {
+                    // Role User langsung ke menu kuis (jika sudah punya displayName)
+                    showScreen('start-screen');
+                    headerTitle.textContent = 'Quiz Ultimate';
+                    document.getElementById('app-container').classList.remove('border-red-500');
+                }
+
+            } else {
+                // Logout/Tampilan Awal
+                loginArea.classList.remove('hidden');
+                contentArea.classList.add('hidden');
+                headerTitle.textContent = 'Quiz Ultimate'; // Diperbaiki
+                document.getElementById('app-container').classList.remove('border-red-500');
+            }
+        }
+
+        window.handleLogout = function() {
+            localStorage.removeItem('loggedInUser');
+            loggedInUser = null;
+            document.getElementById('password').value = '';
+            document.getElementById('username').value = '';
+            updateUI(null);
+        }
+
+        function init() {
+            totalQuestionsFinalEl.textContent = totalQuestions;
+            const storedUser = localStorage.getItem('loggedInUser');
+            if (storedUser) {
+                try {
+                    const user = JSON.parse(storedUser);
+                    loggedInUser = user;
+                    
+                    // Jika user adalah 'User' dan belum mengatur nama tampilan, arahkan ke layar input nama
+                    if (user.role === 'User' && !user.displayName) {
+                        loginArea.classList.add('hidden');
+                        contentArea.classList.remove('hidden');
+                        showNameInputScreen(user.username);
+                        return;
+                    }
+                    
+                    updateUI(user);
+
+                } catch (e) {
+                    updateUI(null);
+                }
+            } else {
+                updateUI(null);
+            }
+        }
+
+        // Menambahkan event listener
+        loginForm.addEventListener('submit', handleLogin);
+        
+        // Jalankan inisialisasi
+        init();
+    </script>
+</body>
+</html>
